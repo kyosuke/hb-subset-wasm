@@ -176,7 +176,7 @@ On a test machine (Apple Silicon), subsetting a small font takes approximately *
 
 ## HarfBuzz version
 
-Built against HarfBuzz 15.0.0. The HarfBuzz source is included as a git submodule under `deps/harfbuzz`.
+Built against HarfBuzz 15.2.0. The HarfBuzz source is included as a git submodule under `deps/harfbuzz`.
 
 ## License
 
