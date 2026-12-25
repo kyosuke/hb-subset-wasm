@@ -52,8 +52,8 @@ jobs:
       - name: Install Emscripten SDK (pinned)
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
-          "$HOME/emsdk/emsdk" install 6.0.13
-          "$HOME/emsdk/emsdk" activate 6.0.13
+          "$HOME/emsdk/emsdk" install 7.0.5
+          "$HOME/emsdk/emsdk" activate 7.0.5
 
       # prepublishOnly runs npm test, whose pretest does the full build.
       # Requires npm Trusted Publisher configured for this repository/workflow.
