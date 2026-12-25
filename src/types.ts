@@ -71,12 +71,14 @@ export interface SubsetOptions {
   /**
    * Layout feature tags to retain in the subset.
    *
-   * By default HarfBuzz drops some features (e.g. `palt`, `mark`, `vert`).
+   * By default HarfBuzz drops some features (e.g. `ss01`, `salt`, `smcp`).
    *
    * - `'*'` — retain all layout features (nothing is dropped).
    * - `string[]` — add specific tags to the default retained set.
-   *   Example: `['palt', 'mark']`
+   *   Example: `['ss01', 'smcp']`
+   * - `{ only: string[] }` — retain only these tags, dropping the default set.
+   *   Example: `{ only: ['kern', 'palt'] }`. An empty array drops all features.
    * - `undefined` — keep HarfBuzz default behavior.
    */
-  layoutFeatures?: '*' | string[];
+  layoutFeatures?: '*' | string[] | { only: string[] };
 }

@@ -61,7 +61,7 @@ interface WasmExports {
     axisRangeMinsPtr: number, axisRangeMaxsPtr: number,
     axisRangeDefsPtr: number, axisRangeCount: number,
     layoutFeatureTagsPtr: number, layoutFeatureTagsLen: number,
-    layoutFeaturesAll: number,
+    layoutFeaturesMode: number,
     outDataPtrPtr: number, outSizePtr: number,
   ): number;
   hb_wrapper_free(ptr: number): void;
@@ -282,12 +282,18 @@ export async function subset(
   ) {
     throw new TypeError('variationAxes must be an object mapping axis tags to numbers or ranges');
   }
+  const { layoutFeatures } = options;
+  const layoutFeaturesOnly =
+    typeof layoutFeatures === 'object' && layoutFeatures !== null && !Array.isArray(layoutFeatures)
+      ? layoutFeatures.only
+      : undefined;
   if (
-    options.layoutFeatures !== undefined
-    && options.layoutFeatures !== '*'
-    && !Array.isArray(options.layoutFeatures)
+    layoutFeatures !== undefined
+    && layoutFeatures !== '*'
+    && !Array.isArray(layoutFeatures)
+    && !Array.isArray(layoutFeaturesOnly)
   ) {
-    throw new TypeError("layoutFeatures must be '*' or an array of OpenType tags");
+    throw new TypeError("layoutFeatures must be '*' or an array of OpenType tags, or { only: [...] }");
   }
 
   const m = getWasm();
@@ -384,10 +390,12 @@ export async function subset(
   );
 
   // Prepare layout feature tags
-  const layoutFeaturesAll = options.layoutFeatures === '*' ? 1 : 0;
-  const layoutFeatureTags = (Array.isArray(options.layoutFeatures) ? options.layoutFeatures : []).map(
-    (tag, index) => encodeTag(validateTag(tag, `layoutFeatures[${index}]`)),
-  );
+  // Mode values match layout_features_mode in wasm/wrapper.c
+  const layoutFeaturesMode = layoutFeatures === '*' ? 1 : layoutFeaturesOnly ? 2 : 0;
+  const layoutFeaturesLabel = layoutFeaturesOnly ? 'layoutFeatures.only' : 'layoutFeatures';
+  const layoutFeatureTags = (
+    layoutFeaturesOnly ?? (Array.isArray(layoutFeatures) ? layoutFeatures : [])
+  ).map((tag, index) => encodeTag(validateTag(tag, `${layoutFeaturesLabel}[${index}]`)));
 
   // --- Allocate wasm memory ---
   const allocations: number[] = [];
@@ -471,7 +479,7 @@ export async function subset(
       dropPtr, dropTags.length,
       pinTagsPtr, pinValuesPtr, pinTags.length,
       rangeTagsPtr, rangeMinsPtr, rangeMaxsPtr, rangeDefsPtr, rangeTags.length,
-      layoutFeaturesPtr, layoutFeatureTags.length, layoutFeaturesAll,
+      layoutFeaturesPtr, layoutFeatureTags.length, layoutFeaturesMode,
       outDataPtrPtr, outSizePtr,
     );
 
