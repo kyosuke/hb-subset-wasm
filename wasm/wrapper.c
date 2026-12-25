@@ -30,6 +30,9 @@ static hb_tag_t make_tag(const char *s) {
  *   drop_tags / drop_tags_len: 4-byte tag strings for tables to drop
  *   axis_tags / axis_values / axis_count: variation axis pinning (fixed values)
  *   axis_range_tags / axis_range_mins / axis_range_maxs / axis_range_defs / axis_range_count: axis ranges
+ *   layout_feature_tags / layout_feature_tags_len: 4-byte GSUB/GPOS feature tags
+ *   layout_features_mode: 0 = add the tags to the default set, 1 = keep all features,
+ *                         2 = keep only the tags
  *   out_data: pointer to output data pointer (caller must free with hb_wrapper_free)
  *   out_size: pointer to output size
  *
@@ -49,7 +52,7 @@ int hb_wrapper_subset(
     const float *axis_range_defs,
     unsigned int axis_range_count,
     const char *layout_feature_tags, unsigned int layout_feature_tags_len,
-    unsigned int layout_features_all,
+    unsigned int layout_features_mode,
     char **out_data, unsigned int *out_size
 ) {
     *out_data = NULL;
@@ -139,14 +142,15 @@ int hb_wrapper_subset(
     }
 
     /* Layout feature tags */
-    if (layout_features_all) {
+    if (layout_features_mode == 1) {
         /* Keep all layout features (clear drop list, then invert = keep everything) */
         hb_set_t *features = hb_subset_input_set(input, HB_SUBSET_SETS_LAYOUT_FEATURE_TAG);
         hb_set_clear(features);
         hb_set_invert(features);
-    } else if (layout_feature_tags && layout_feature_tags_len > 0) {
-        /* Add specific tags to the retained set */
+    } else if (layout_features_mode == 2 || (layout_feature_tags && layout_feature_tags_len > 0)) {
+        /* Add specific tags to the retained set, dropping the defaults first in mode 2 */
         hb_set_t *features = hb_subset_input_set(input, HB_SUBSET_SETS_LAYOUT_FEATURE_TAG);
+        if (layout_features_mode == 2) hb_set_clear(features);
         for (unsigned int i = 0; i < layout_feature_tags_len; i++) {
             hb_set_add(features, make_tag(layout_feature_tags + i * 4));
         }

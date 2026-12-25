@@ -15,6 +15,22 @@ function importFreshModule() {
   return import(fresh.href);
 }
 
+/** Read the feature tags from the FeatureList of a GSUB or GPOS table */
+function featureTags(font, table) {
+  const view = new DataView(font.buffer, font.byteOffset, font.byteLength);
+  const tagAt = (offset) => String.fromCharCode(...font.subarray(offset, offset + 4));
+  for (let i = 0; i < view.getUint16(4); i++) {
+    const record = 12 + i * 16;
+    if (tagAt(record) !== table) continue;
+    const tableOffset = view.getUint32(record + 8);
+    const list = tableOffset + view.getUint16(tableOffset + 6);
+    const tags = new Set();
+    for (let j = 0; j < view.getUint16(list); j++) tags.add(tagAt(list + 2 + j * 6));
+    return [...tags].sort();
+  }
+  return [];
+}
+
 // Dynamic import of the built module
 let init, subset;
 
@@ -375,6 +391,44 @@ describe('subset', () => {
       const withoutOption = await subset(notoFont, { text: 'こんにちは' });
       const withUndefined = await subset(notoFont, { text: 'こんにちは', layoutFeatures: undefined });
       assert.equal(withoutOption.length, withUndefined.length);
+    });
+
+    it('should add tags to the default set with an array', async () => {
+      const text = 'こんにちは、世界。';
+      const defaultResult = await subset(notoFont, { text });
+      const withKern = await subset(notoFont, { text, layoutFeatures: ['kern'] });
+      assert.deepEqual(featureTags(withKern, 'GSUB'), featureTags(defaultResult, 'GSUB'));
+      assert.deepEqual(featureTags(withKern, 'GPOS'), featureTags(defaultResult, 'GPOS'));
+      assert.ok(featureTags(withKern, 'GSUB').includes('vert'));
+    });
+
+    it('should retain only the listed features with { only }', async () => {
+      const text = 'こんにちは、世界。';
+      const defaultResult = await subset(notoFont, { text });
+      const result = await subset(notoFont, { text, layoutFeatures: { only: ['kern', 'palt'] } });
+      assert.deepEqual(featureTags(result, 'GSUB'), []);
+      assert.deepEqual(featureTags(result, 'GPOS'), ['kern', 'palt']);
+      assert.ok(result.length < defaultResult.length,
+        `Expected only (${result.length}) < default (${defaultResult.length})`);
+    });
+
+    it('should drop all features with an empty { only }', async () => {
+      const result = await subset(notoFont, { text: 'こんにちは、世界。', layoutFeatures: { only: [] } });
+      assert.deepEqual(featureTags(result, 'GSUB'), []);
+      assert.deepEqual(featureTags(result, 'GPOS'), []);
+    });
+
+    it('should throw on invalid { only } values', async () => {
+      for (const layoutFeatures of [{}, { only: 'kern' }, null]) {
+        await assert.rejects(
+          () => subset(notoFont, { text: 'あ', layoutFeatures }),
+          { message: /layoutFeatures must be .* or \{ only: \[\.\.\.\] \}/ },
+        );
+      }
+      await assert.rejects(
+        () => subset(notoFont, { text: 'あ', layoutFeatures: { only: ['pa'] } }),
+        { message: /layoutFeatures\.only\[0\] must be exactly 4 printable ASCII characters/ },
+      );
     });
 
     it('should throw on invalid layoutFeatures value', async () => {

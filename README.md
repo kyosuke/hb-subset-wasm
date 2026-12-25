@@ -95,7 +95,7 @@ Subset a font. Returns the subsetted font as a `Uint8Array`.
 | `variationAxes` | `Record<string, number \| {min?, max?, default?}>` | Pin or narrow variation axes |
 | `passthroughTables` | `string[]` | Table tags to pass through without subsetting |
 | `dropTables` | `string[]` | Table tags to drop entirely |
-| `layoutFeatures` | `'*' \| string[]` | Layout feature tags to retain (see below) |
+| `layoutFeatures` | `'*' \| string[] \| { only: string[] }` | Layout feature tags to retain (see below) |
 
 At least one of `text`, `unicodes`, or `glyphIds` must be provided.
 
@@ -135,14 +135,25 @@ const result = await subset(fontData, {
 });
 ```
 
-Retain specific features:
+Retain specific features in addition to the default set:
 
 ```ts
 const result = await subset(fontData, {
   text: 'こんにちは',
-  layoutFeatures: ['palt', 'mark'],
+  layoutFeatures: ['ss01', 'smcp'],
 });
 ```
+
+Retain only specific features, dropping the default set. For example, horizontal-only text does not need the vertical features (`vert`, `vrt2`, `vkrn`, ...) or their glyphs:
+
+```ts
+const result = await subset(fontData, {
+  text: 'こんにちは',
+  layoutFeatures: { only: ['kern', 'palt'] },
+});
+```
+
+The default set also contains features that some scripts need to render correctly, such as `ccmp`, `locl`, and `mark`, so list the ones your text needs. An empty array (`{ only: [] }`) drops all features.
 
 Omitting `layoutFeatures` preserves the default HarfBuzz behavior (backward compatible).
 
